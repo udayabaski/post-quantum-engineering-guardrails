@@ -1,0 +1,3 @@
+algorithm,public_key_spki_bytes,certificate_der_bytes,signature_bytes
+ECDSA-P256,91,385,71
+ML-DSA-65,1974,5510,3309

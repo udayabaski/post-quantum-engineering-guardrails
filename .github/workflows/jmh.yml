@@ -1,0 +1,57 @@
+name: Java PQC benchmarks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'benchmarks/jmh/**'
+      - 'benchmarks/summarize_jmh.py'
+      - '.github/workflows/jmh.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  jmh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '27.0.1.1'
+      - name: Record experiment environment
+        run: |
+          mkdir -p benchmark-results
+          {
+            echo "commit=$GITHUB_SHA"
+            echo "runner=$RUNNER_OS $RUNNER_ARCH"
+            uname -a
+            lscpu
+            java -version
+            mvn -version
+          } > benchmark-results/environment.txt 2>&1
+          cat benchmark-results/environment.txt
+      - name: Compile JMH and resolve dependencies
+        working-directory: benchmarks/jmh
+        run: mvn -B --no-transfer-progress clean package
+      - name: Measure both providers on the same runner
+        working-directory: benchmarks/jmh
+        run: |
+          set -o pipefail
+          java -cp 'target/classes:target/dependency/*' org.openjdk.jmh.Main \
+            'org.pqc.PqcJmh.*' -p implementation=JDK,BC \
+            -f 2 -wi 3 -i 5 -w 1s -r 1s -t 1 -prof gc -foe true \
+            -rf json -rff ../../benchmark-results/jmh.json | tee ../../benchmark-results/jmh.log
+      - name: Verify expected measured cases and report results
+        run: |
+          python benchmarks/summarize_jmh.py benchmark-results/jmh.json | tee benchmark-results/summary.md
+          cat benchmark-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmh-evidence
+          path: benchmark-results/
+          if-no-files-found: error

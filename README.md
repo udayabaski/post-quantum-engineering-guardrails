@@ -3,14 +3,15 @@
 A deliberately narrow, evidence-first prototype for inventorying Java cryptographic
 dependencies and applying deterministic migration policies.
 
-**AI may identify and recommend; rules decide.** Version 0.1 does not yet call an
-AI model. Build and evaluate deterministic evidence first, then add advisory AI.
+**AI may investigate and recommend; rules decide.** The optional advisory reviewer supports structured OpenAI Responses API output, independently validates recommendation IDs and fields, and cannot modify the scanner policy or its verdict. The offline demo is intentionally not AI. Live model quality has not yet been evaluated.
 
 ## Quick start
 
-Requires Python 3.10+; no third-party packages.
+Requires Python 3.10+ for scanning and advisory review; install the pinned validation dependency and fetch official schemas for tests and CBOM validation.
 
 ```sh
+python -m pip install -r requirements-validation.txt
+python cbom_validate.py --fetch
 python -m unittest discover -s tests -v
 python pqc_guard.py examples/clean --policy policy.json --out reports/clean
 python pqc_guard.py examples/legacy --policy policy.json --out reports/legacy
@@ -20,7 +21,7 @@ The legacy command is expected to exit 1. Scan a Java source tree using the same
 command with its directory in place of the example. Exit 0 means no supported
 policy violation found; 1 means a violation; 2 means invalid input or a scan
 error. Results are written to `findings.json` and a CycloneDX 1.6-shaped
-`cbom.json`. The CBOM is not yet independently schema-validated. JSON evidence
+`cbom.json`. Validate the CBOM with `python cbom_validate.py reports/clean/cbom.json reports/legacy/cbom.json`. The validator pins the official CycloneDX 1.6 schema and dependency hashes, checks them offline after download, and rejects invalid documents. Schema conformance is not evidence of comprehensive asset discovery. JSON evidence
 includes source paths and lines, not cryptographic secrets.
 
 The example policy deliberately blocks RSA, ECC and DH in the scanned demo and
@@ -44,6 +45,41 @@ protection or solve policy self-modification.
 * The CBOM contains observed algorithm mentions, not an exhaustive inventory.
   No automated changes to application code, production keys or certificates.
 * Demo fixtures are source evidence, not full working applications.
+
+## Optional AI-assisted review
+
+The scanner and CI gate remain mandatory and independent. Run the reviewer only
+after generating a findings report:
+
+```sh
+python ai_review.py reports/legacy/findings.json --provider demo --out reports/legacy/advisory.json
+```
+
+The demo is deterministic and does not call a model. To opt in to the real
+OpenAI Responses API adapter, configure an account/API key and a model supporting
+Structured Outputs in the environment, then run:
+
+```sh
+# Set OPENAI_API_KEY securely using your shell/secret manager; do not commit it.
+export PQC_AI_MODEL='<your approved Structured Outputs model>'
+python ai_review.py reports/legacy/findings.json --provider openai --send-evidence --out reports/legacy/live-advisory.json
+```
+
+The live path sends only allowlisted API/family/classification categories,
+synthetic finding IDs and reported violation flags. It does not send source
+files, raw algorithm strings, file paths, secrets or keys. Provider-side data
+handling is subject to the account and service terms; store=false is requested
+but not a promise of zero retention. Review the privacy requirements and
+costs before enabling it. No model or API credentials are used in CI.
+
+Responses must match the allowlisted advisory schema exactly: one result per
+finding, no unknown or duplicate IDs, no policy override fields. Provider errors,
+missing results, refusals and invalid output fail the advisory command but
+cannot clear deterministic policy violations. Output is written to a separate
+new file and is bound to the input report digest. Local paths are reattached
+after the call. An AI recommendation is untrusted text for human review, not an
+approval or executable instruction. No source code is interpreted by AI in v1;
+context and semantic coverage are limited.
 
 ## Preliminary transport experiment
 
@@ -86,14 +122,11 @@ The second command overwrites the artifact-size CSV with a new run.
 
 ## Next steps
 
-1. Add AST and data-flow analysis plus a schema-validated CBOM exporter.
+1. Add AST and data-flow analysis and broaden inventory coverage.
 2. Integrate a trusted CI policy baseline and signed evidence.
-3. Use JMH on a pinned JDK 27 and Bouncy Castle provider version; isolate
-   key generation, encapsulation, decapsulation, signing and verification.
-4. Measure TLS handshake latency using an in-process harness, verify negotiated
-   groups and add packet captures and load tests.
-5. Add optional advisory AI review, with no power to waive or override policy.
-6. Evaluate on an independently labeled corpus and publish misses as well as wins.
+3. Run and assess the new JMH workflow comparing JDK 27 and Bouncy Castle 1.87; pin exact environment and preserve results.
+4. Measure TLS handshake latency using an in-process harness, verify negotiated groups and add packet captures and load tests.
+5. Evaluate the real optional advisory model on an independently labeled corpus; publish misses and false positives as well as wins.
 
 ## Primary references
 

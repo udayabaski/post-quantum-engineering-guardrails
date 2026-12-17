@@ -1,4 +1,4 @@
-name: Starter tests
+name: Guardrails tests
 on: [push, pull_request]
 permissions:
   contents: read
@@ -12,6 +12,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python -m pip install -r requirements-validation.txt
+      - name: Fetch pinned CycloneDX schemas
+        run: python cbom_validate.py --fetch
       - run: python -m unittest discover -s tests -v
       - run: python pqc_guard.py examples/clean --policy policy.json --out reports/clean
       - name: Legacy fixture must fail
@@ -21,3 +24,11 @@ jobs:
           result=$?
           set -e
           test "$result" -eq 1
+      - name: Validate both inventories against official CycloneDX schema
+        run: python cbom_validate.py reports/clean/cbom.json reports/legacy/cbom.json
+      - name: Exercise advisory reviewer without any credentials
+        run: python ai_review.py reports/legacy/findings.json --provider demo --out reports/legacy/advisory.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scanner-validation-evidence
+          path: reports/

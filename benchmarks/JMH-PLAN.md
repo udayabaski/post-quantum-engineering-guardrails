@@ -1,42 +1,42 @@
-# Pending Java experiment
+# Java provider experiment
 
-The current test environment uses JDK 21 without Maven. No Java PQC timings or
-JMH results have been run. The OpenSSL transport and artifact-size probes are
-separate from the proposed Java comparison.
-
-Use JDK 27 (record exact distribution/build) and Bouncy Castle Java 1.87
-(`org.bouncycastle:bcprov-jdk18on:1.87`, verify version and provider at runtime)
-with a pinned JMH release. Compare the same parameter sets and same operation
-using explicit provider selections rather than defaults:
+The local authoring environment has JDK 21 and no Maven. The GitHub Actions
+workflow `jmh.yml` runs the JMH module on an x86-64 hosted Linux runner with
+Temurin 27.0.1.1 and Bouncy Castle Java 1.87, using the same runner for both
+providers. Exact Java build, OS, CPU and commit are recorded in the artifact.
 
 | Family | Operations | Providers |
 |---|---|---|
 | ML-KEM-768 | keygen, encapsulate, decapsulate | JDK vs BC |
 | ML-DSA-65 | keygen, sign, verify | JDK vs BC |
 
-Use JMH `@State(Scope.Thread)` and `@Setup(Level.Trial)` for key material
-excluded from each measured operation. For decapsulation/verification,
-generate valid ciphertext/signatures in setup; verify correctness outside timing.
-Return outputs or use Blackhole; record whether initialization is timed.
-Separate keygen from other operations. Record exact payload length, RNG and
-provider. Use at least 3 independent forks, 5 warmup and 10 measurement
-iterations; publish raw JSON results and `-prof gc` allocation data.
+The preliminary run uses two forks, three one-second warmup iterations and five
+one-second measurement iterations per case, one thread, average time (us/op),
+and GC profiling. Correctness checks occur in trial setup; key generation and
+the operation-specific work are measured separately. Signature calls include
+instance construction and initialization; repeated KEM samples reuse trial keys
+and initialized encapsulation/decapsulation objects. This is a preliminary
+shared-host microbenchmark, not a production capacity benchmark. No claim of
+statistically significant provider superiority is made.
 
-Use isolated hardware when possible, document CPU/JVM flags, and test CPU
-saturation and p95/p99 under representative concurrency separately.
-Do not treat a microbenchmark as a TLS or production capacity result.
-JDK 27 JSSE hybrid TLS can be evaluated in a second in-process harness, holding
-certificate chains fixed and explicitly checking the negotiated group.
-
-An experimental, **uncompiled/unexecuted** JMH module is included in `jmh/`.
-With JDK 27 and Maven available:
+To reproduce after installing JDK 27 and Maven:
 
 ```sh
 cd benchmarks/jmh
-mvn clean package
-java -cp 'target/classes:target/dependency/*' org.openjdk.jmh.Main -f 1 -wi 1 -i 1 -w 1s -r 1s
-java -cp 'target/classes:target/dependency/*' org.openjdk.jmh.Main -f 3 -wi 5 -i 10 -rf json -rff results.json -prof gc
+mvn -B clean package
+mkdir -p ../../benchmark-results
+java -cp 'target/classes:target/dependency/*' org.openjdk.jmh.Main 'org.pqc.PqcJmh.*' \
+  -p implementation=JDK,BC -f 2 -wi 3 -i 5 -w 1s -r 1s -t 1 -prof gc -foe true \
+  -rf json -rff ../../benchmark-results/jmh.json
+cd ../..
+python benchmarks/summarize_jmh.py benchmark-results/jmh.json
 ```
 
-Smoke-test provider aliases and correctness before collecting timings. The
-module keeps the Bouncy Castle provider JAR intact rather than shading it.
+Use longer runs and isolated hardware for comparative research, add confidence
+intervals/variance and publish raw data. This compares implementations and
+operation types on the same named algorithms, not equivalently sized TLS
+deployments.
+
+The workflow uploads raw JMH JSON, logs, environment, and a summary. The
+summary script rejects missing cases, invalid measurements and unexpected
+experimental configuration. Keep BC's signed JAR intact, not shaded.

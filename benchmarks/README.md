@@ -9,4 +9,4 @@ cases. Byte totals are OpenSSL-reported handshake counters, not wire captures.
 
 `artifact-sizes.csv` contains one independently generated ephemeral certificate,
 public key and verified signature for each algorithm. No private keys are saved.
-`JMH-PLAN.md` describes a follow-up, not completed results.
+`JMH-PLAN.md` describes the Java experiment and reproducing the GitHub Actions workflow; see its linked run for recorded evidence.

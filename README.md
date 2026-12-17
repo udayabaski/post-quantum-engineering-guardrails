@@ -120,11 +120,20 @@ python benchmarks/artifact_sizes.py
 
 The second command overwrites the artifact-size CSV with a new run.
 
+## Completed Java provider microbenchmarks
+
+The [December 17 JMH experiment](benchmarks/results/2026-12-17/README.md)
+completed all 12 provider/operation cases on the same GitHub-hosted runner.
+Temurin 27.0.1.1+4 and Bouncy Castle 1.87 were compared using identical
+ML-KEM-768 and ML-DSA-65 parameters. Raw JMH results, score errors, allocation
+data, and the workflow reference are retained in the repository.
+These preliminary microbenchmarks are not production load tests.
+
 ## Next steps
 
 1. Add AST and data-flow analysis and broaden inventory coverage.
 2. Integrate a trusted CI policy baseline and signed evidence.
-3. Run and assess the new JMH workflow comparing JDK 27 and Bouncy Castle 1.87; pin exact environment and preserve results.
+3. Repeat the completed JMH provider experiment on controlled hardware with longer measurement runs before making capacity recommendations.
 4. Measure TLS handshake latency using an in-process harness, verify negotiated groups and add packet captures and load tests.
 5. Evaluate the real optional advisory model on an independently labeled corpus; publish misses and false positives as well as wins.
 

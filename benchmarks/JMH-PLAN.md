@@ -2,7 +2,7 @@
 
 The local authoring environment has JDK 21 and no Maven. The GitHub Actions
 workflow `jmh.yml` runs the JMH module on an x86-64 hosted Linux runner with
-Temurin 27.0.1 and Bouncy Castle Java 1.87, using the same runner for both
+Temurin 27.0.1 (resolved build 27.0.1.1+4 in the recorded run) and Bouncy Castle Java 1.87, using the same runner for both
 providers. Exact Java build, OS, CPU and commit are recorded in the artifact.
 
 | Family | Operations | Providers |
@@ -40,3 +40,5 @@ deployments.
 The workflow uploads raw JMH JSON, logs, environment, and a summary. The
 summary script rejects missing cases, invalid measurements and unexpected
 experimental configuration. Keep BC's signed JAR intact, not shaded.
+
+Completed experiment: [December 17 results](results/2026-12-17/README.md).
